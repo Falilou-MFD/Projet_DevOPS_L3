@@ -36,6 +36,7 @@ function Login() {
                 <input
                     type="text"
                     placeholder="Nom d'utilisateur"
+                    autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     required
@@ -43,6 +44,7 @@ function Login() {
                 <input
                     type="password"
                     placeholder="Mot de passe"
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required

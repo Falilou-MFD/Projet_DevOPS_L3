@@ -1,19 +1,22 @@
-# pour tout fichier python
+# Python
 *.pyc
 __pycache__/
+*.pyo
 
-# l'environnement virtuel
+# Environnements virtuels
 backend_venv/
+.venv/
+venv/
 
-# le fichier des variables sensibles
+# Variables sensibles
 .env
+.env.local
 
-# pour vscode 
+# Outils
 .vscode/
+.idea/
 
-migrations/
-
-./db.sqlite3
-
-
-
+# Base locale et fichiers générés
+db.sqlite3
+*.sqlite3
+staticfiles/

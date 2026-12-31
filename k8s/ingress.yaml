@@ -4,12 +4,14 @@ metadata:
   name: woyofalxamxam-ingress
   namespace: woyofalxamxam
   annotations:
-    kubernetes.io/ingress.class: "nginx"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
 spec:
+  ingressClassName: nginx
   rules:
     - host: woyofalxamxam.local
       http:
         paths:
+          # Le backend expose toutes ses routes sous /api/ : aucune réécriture nécessaire.
           - path: /api
             pathType: Prefix
             backend:

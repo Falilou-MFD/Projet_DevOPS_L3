@@ -1,105 +1,46 @@
-# Projet_DevOPS_L3
+# Frontend Woyofal XAM-XAM
 
-=======
+Application React 18 (Create React App) de simulation de recharges Woyofal.
 
-## 📄 README.md
+## Démarrage local
 
-````markdown
-# Woyofal Frontend - Application de Simulation Senelec
+Prérequis : Node.js 20+ et npm ; backend Django lancé sur `http://127.0.0.1:8000`.
 
-Application React pour la simulation de recharges électriques Woyofal.
-
-## Démarrage rapide
-
-### Prérequis
-
-- Node.js 16+ et npm
-
-### Installation
-
-\`\`\`bash
-npm install
-\`\`\`
-
-### Configuration
-
-1. Copiez le fichier d'exemple d'environnement :
-   \`\`\`bash
-   cp .env.example .env
-   \`\`\`
-
-2. Modifiez `.env` avec l'URL de votre backend :
-   \`\`\`env
-   REACT_APP_API_URL=http://localhost:5000/api
-   REACT_APP_MOCK_API=false
-   \`\`\`
-
-### Lancement en mode développement
-
-\`\`\`bash
-npm run dev
-\`\`\`
-
-L'application sera accessible sur http://localhost:3000
-
-### Mode Mock API
-
-Si le backend n'est pas disponible, activez le mode mock :
-\`\`\`env
-REACT_APP_MOCK_API=true
-\`\`\`
-
-### Tests
-
-\`\`\`bash
-npm test
-\`\`\`
-
-### Build de production
-
-\`\`\`bash
-npm run build
-\`\`\`
-
-## 🐳 Docker
-
-### Build et démarrage
-
-\`\`\`bash
-cd docker
-docker-compose up --build
-\`\`\`
-
-L'application sera accessible sur http://localhost:3000
-
-## 📖 Documentation
-
-Voir `frontend-report.md` pour la documentation complète.
-
-## 🎨 Palette de couleurs
-
-- Primaire (Rouge Woyofal) : #E63946
-- Secondaire (Bleu) : #1E88E5
-- Accent (Gradient) : #8E24AA → #FF6F00
-- Neutre : #F5F5F5
-
-## 🔗 Endpoints Backend Requis
-
-- POST /auth/login
-- GET /auth/me
-- POST /simulation/run
-- POST /simulation/save
-- GET /simulation/history/{compteur}
-- GET /ml/recommendation/{compteur}
-  \`\`\`
-
----
-
-## 🌐 public/index.html
-
-```html
-Woyofal - Simulation Vous devez activer JavaScript pour utiliser cette application.
+```bash
+npm ci
+cp .env.example .env
+npm start
 ```
-````
 
----
+L'application est accessible sur <http://localhost:3000>.
+
+Variables d'environnement :
+
+| Variable | Défaut (dev) | Description |
+|---|---|---|
+| `REACT_APP_API_URL` | `http://127.0.0.1:8000/api` | URL de base de l'API, préfixe `/api` inclus. En build de production, défaut `/api` (même origine via l'Ingress). |
+
+## Scripts
+
+```bash
+npm start                         # serveur de développement
+npm run lint                      # ESLint
+CI=true npm test -- --watchAll=false
+CI=true npm run build             # build de production dans build/
+npm run format                    # Prettier
+```
+
+## Docker
+
+Le `Dockerfile` réalise un build multi-étapes : `npm ci` + `npm run build`,
+puis sert les fichiers statiques avec `nginxinc/nginx-unprivileged:1.27-alpine`
+sur le port **8080** (endpoint de santé `/healthz`).
+
+```bash
+docker build --build-arg REACT_APP_API_URL=/api -t woyofal-frontend:local .
+docker run --rm -p 3000:8080 woyofal-frontend:local
+```
+
+En développement via `docker compose` à la racine du dépôt, l'URL d'API est
+`http://localhost:8000/api` ; en Kubernetes, le build utilise `/api` et
+l'Ingress route `/api` vers le backend.

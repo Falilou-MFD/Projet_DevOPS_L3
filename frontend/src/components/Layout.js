@@ -9,14 +9,14 @@ function Layout({ children }) {
         <>
             <header className="header">
                 <div className="logo">
-                <img 
-            src="./logo.png" // Utilisez le chemin d'accès à la racine du dossier public
-            alt="Logo Woyofal XAM-XAM"
-            style={{ 
-                height: '30px', // Ajustez la taille selon vos besoins 
-                marginRight: '9px',
-            }}
-        />
+                <img
+                    src="/logo.png"
+                    alt="Logo Woyofal XAM-XAM"
+                    style={{
+                        height: '30px',
+                        marginRight: '9px',
+                    }}
+                />
                 Woyofal XAM-XAM
                 </div>
                 {isAuthenticated && (

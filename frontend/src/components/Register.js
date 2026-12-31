@@ -57,6 +57,7 @@ function Register() {
                     type="text"
                     name="username"
                     placeholder="Nom d'utilisateur"
+                    autoComplete="username"
                     value={formData.username}
                     onChange={handleChange}
                     required
@@ -65,6 +66,7 @@ function Register() {
                     type="email"
                     name="email"
                     placeholder="Email"
+                    autoComplete="email"
                     value={formData.email}
                     onChange={handleChange}
                     required
@@ -72,7 +74,9 @@ function Register() {
                 <input
                     type="password"
                     name="password"
-                    placeholder="Mot de passe"
+                    placeholder="Mot de passe (8 caractères minimum)"
+                    autoComplete="new-password"
+                    minLength={8}
                     value={formData.password}
                     onChange={handleChange}
                     required

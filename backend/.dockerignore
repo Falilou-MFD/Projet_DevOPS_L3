@@ -3,9 +3,11 @@ __pycache__/
 *.pyo
 *.pyd
 venv/
+.venv/
 env/
 .git/
 .gitignore
+.env
 media/
 staticfiles/
 node_modules/

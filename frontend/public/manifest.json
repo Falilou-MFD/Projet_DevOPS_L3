@@ -1,0 +1,16 @@
+{
+  "short_name": "Woyofal",
+  "name": "Woyofal XAM-XAM - Simulation de recharge",
+  "description": "Application de simulation de recharges électriques Woyofal (Senelec).",
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#E63946",
+  "background_color": "#F5F5F5",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}

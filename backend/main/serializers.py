@@ -1,53 +1,70 @@
-from rest_framework import serializers
-from .models import User, AchatHistorique, ROLE_CHOICES
+from decimal import Decimal
 
-# --- Serializers pour l'Authentification et l'Inscription ---
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+from .models import ROLE_CHOICES, AchatHistorique, User
+
+
+# --- Authentification -------------------------------------------------------
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Ajoute le rôle et le nom d'utilisateur dans le JWT pour le frontend."""
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["role"] = user.role
+        token["username"] = user.username
+        return token
+
 
 class RegisterSerializer(serializers.ModelSerializer):
-    """
-    Serializer pour l'inscription d'un nouvel utilisateur.
-    """
-    # Le champ est nécessaire pour que DRF le gère correctement lors de la création
-    password = serializers.CharField(write_only=True)
-    
-    # Mappage du rôle à une valeur plus conviviale (P, C, I)
+    """Inscription d'un nouvel utilisateur et création automatique du compteur."""
+
+    password = serializers.CharField(
+        write_only=True,
+        min_length=8,
+        trim_whitespace=False,
+        style={"input_type": "password"},
+    )
+    email = serializers.EmailField(required=True, allow_blank=False)
     role = serializers.ChoiceField(choices=ROLE_CHOICES)
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'password', 'role')
-        extra_kwargs = {'password': {'write_only': True}}
-    
-    # Méthode d'écriture (POST) : crée l'utilisateur et son compteur via le signal
-    def create(self, validated_data):
-        # 1. Création de l'utilisateur
-        user = User.objects.create_user(
-            username=validated_data['username'],
-            email=validated_data['email'],
-            password=validated_data['password'],
-            role=validated_data['role']
-        )
-        # Note: Le Compteur sera créé automatiquement grâce au signal post_save !
-        return user
+        fields = ("id", "username", "email", "password", "role")
+        read_only_fields = ("id",)
+        extra_kwargs = {"password": {"write_only": True}}
 
-# --- Serializer pour les Tranches ---
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
+    @transaction.atomic
+    def create(self, validated_data):
+        return User.objects.create_user(
+            username=validated_data["username"],
+            email=validated_data["email"],
+            password=validated_data["password"],
+            role=validated_data["role"],
+        )
+
+
+# --- Simulation -------------------------------------------------------------
+
+
 class TrancheDetailSerializer(serializers.Serializer):
-    """
-    Détail de la consommation et du coût pour chaque tranche tarifaire utilisée.
-    """
     tranche_nom = serializers.CharField(max_length=50)
-    # CHANGEMENT : DecimalField -> FloatField
     kwh_dans_tranche = serializers.FloatField(label="kWh consommés dans cette tranche")
     cout_ht_tranche = serializers.FloatField(label="Coût HT de la tranche")
     prix_unitaire_kwh = serializers.FloatField(label="Prix unitaire du kWh")
 
 
-# --- Serializer pour la Répartition ---
 class RepartitionSerializer(serializers.Serializer):
-    """
-    Détail de la répartition du montant total.
-    """
-    # CHANGEMENT : DecimalField -> FloatField
     montant_saisi_valide = serializers.FloatField(label="Montant total validé")
     redevance = serializers.FloatField()
     taxe_communale = serializers.FloatField()
@@ -55,56 +72,51 @@ class RepartitionSerializer(serializers.Serializer):
     achat_energie_ht_total = serializers.FloatField(label="Total énergie HT")
 
 
-# --- Serializer Principal de Sortie ---
 class SimulationOutputSerializer(serializers.Serializer):
-    """
-    Serializer de sortie final pour l'endpoint de simulation.
-    """
-    # CHANGEMENT : DecimalField -> FloatField
     montant_saisi = serializers.FloatField(label="Montant FCFA entré")
     kwh_total_obtenus = serializers.FloatField(label="kWh totaux obtenus")
-    
-    # ... (le reste reste le même)
-    repartition = RepartitionSerializer() 
+    taux_tva = serializers.FloatField(label="Taux de TVA appliqué (%)")
+    repartition = RepartitionSerializer()
     tranches_details = TrancheDetailSerializer(many=True)
 
-# --- Serializers pour la Simulation ---
 
 class SimulationInputSerializer(serializers.Serializer):
-    """
-    Input: Valide le montant saisi par le client pour la simulation.
-    """
     montant_fcfa = serializers.DecimalField(
-        max_digits=10, 
-        decimal_places=2, 
-        min_value=100.00, # Montant minimum raisonnable
-        label="Montant en FCFA à recharger"
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("100.00"),
+        label="Montant en FCFA à recharger",
     )
 
-# --- Serializer pour l'Historique ---
+
+# --- Historique -------------------------------------------------------------
+
 
 class AchatHistoriqueSerializer(serializers.ModelSerializer):
-    """
-    Serializer pour afficher l'historique des achats/simulations.
-    """
-    # Afficher le numéro du compteur pour l'historique
-    numero_compteur = serializers.CharField(source='compteur.numero_compteur', read_only=True)
+    numero_compteur = serializers.CharField(
+        source="compteur.numero_compteur", read_only=True
+    )
 
     class Meta:
         model = AchatHistorique
-        fields = ('numero_compteur', 'montant_fcfa', 'kwh_obtenus', 'date_achat', 'details_simulation')
-        read_only_fields = fields # Ce sont des données historiques
-    
-# --- Serializer d'Output pour la Recommandation ---
+        fields = (
+            "numero_compteur",
+            "montant_fcfa",
+            "kwh_obtenus",
+            "date_achat",
+            "details_simulation",
+        )
+        read_only_fields = fields
+
+
+# --- Recommandation ---------------------------------------------------------
+
+
 class RecommandationOutputSerializer(serializers.Serializer):
-    montant_suggere = serializers.FloatField(
-        label="Montant d'achat suggéré (F CFA)"
-    )
+    montant_suggere = serializers.FloatField(label="Montant d'achat suggéré (F CFA)")
     duree_recommandee = serializers.FloatField(
-        label="Durée de vie estimée pour ce montant (Jours)",
+        label="Durée de vie estimée pour ce montant (jours)",
         required=False,
-        allow_null=True
+        allow_null=True,
     )
-    message = serializers.CharField(
-        label="Explication de la recommandation"
-    )
+    message = serializers.CharField(label="Explication de la recommandation")

@@ -1,20 +1,8 @@
 # =====================================================================
-# SECRET FOR PGADMIN LOGIN
+# PGADMIN (outil d'administration optionnel, à ne pas exposer en production)
+# Le secret pgadmin-secret est créé hors dépôt (voir k8s/examples/secrets.example.yaml).
 # =====================================================================
-apiVersion: v1
-kind: Secret
-metadata:
-  name: pgadmin-secret
-  namespace: woyofalxamxam
-type: Opaque
-data:
-  PGADMIN_EMAIL: cGdhZG1pbkBleGFtcGxlLmNvbQ==     # "pgadmin@example.com"
-  PGADMIN_PASSWORD: c3VwZXJzZWNyZXQ=               # "supersecret"
 
----
-# =====================================================================
-# PERSISTENT STORAGE FOR PGADMIN
-# =====================================================================
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -26,11 +14,7 @@ spec:
   resources:
     requests:
       storage: 1Gi
-
 ---
-# =====================================================================
-# PGADMIN DEPLOYMENT
-# =====================================================================
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,6 +22,8 @@ metadata:
   namespace: woyofalxamxam
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: pgadmin
@@ -46,13 +32,15 @@ spec:
       labels:
         app: pgadmin
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: pgadmin
-          image: dpage/pgadmin4:latest
+          image: dpage/pgadmin4:8.14
+          imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 80
+            - name: http
+              containerPort: 80
           env:
-            # pgAdmin login
             - name: PGADMIN_DEFAULT_EMAIL
               valueFrom:
                 secretKeyRef:
@@ -63,34 +51,33 @@ spec:
                 secretKeyRef:
                   name: pgadmin-secret
                   key: PGADMIN_PASSWORD
-
-            # DB connection (matches your postgres StatefulSet!)
-            - name: PG_HOST
-              value: postgres-0.postgres.woyofalxamxam.svc.cluster.local
-            - name: PG_PORT
-              value: "5432"
-            - name: PG_DATABASE
-              value: woyofal_db
-            - name: PG_USER
-              value: admin
-            - name: PG_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: woyofalxamxam-secrets
-                  key: POSTGRES_PASSWORD
-
           volumeMounts:
             - name: pgadmin-storage
               mountPath: /var/lib/pgadmin
+          readinessProbe:
+            httpGet:
+              path: /misc/ping
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /misc/ping
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 512Mi
       volumes:
         - name: pgadmin-storage
           persistentVolumeClaim:
             claimName: pgadmin-pvc
-
 ---
-# =====================================================================
-# SERVICE
-# =====================================================================
 apiVersion: v1
 kind: Service
 metadata:
@@ -100,22 +87,18 @@ spec:
   selector:
     app: pgadmin
   ports:
-    - port: 80
-      targetPort: 80
+    - name: http
+      port: 80
+      targetPort: http
   type: ClusterIP
-
 ---
-# =====================================================================
-# INGRESS (http://pgadmin.local)
-# =====================================================================
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: pgadmin-ingress
   namespace: woyofalxamxam
-  annotations:
-    kubernetes.io/ingress.class: nginx
 spec:
+  ingressClassName: nginx
   rules:
     - host: pgadmin.local
       http:

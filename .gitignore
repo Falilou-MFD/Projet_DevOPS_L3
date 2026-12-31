@@ -1,0 +1,26 @@
+# Secrets et environnement local
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+backend/backend_venv/
+*.sqlite3
+backend/staticfiles/
+
+# Node / React
+frontend/node_modules/
+frontend/build/
+frontend/coverage/
+
+# Outils et systèmes
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
